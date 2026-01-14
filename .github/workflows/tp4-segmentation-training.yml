@@ -1,0 +1,74 @@
+name: TP4 - Refactored Training Pipeline
+
+on:
+  # Trigger on pushes to main or dev branches
+  push:
+    branches:
+      - main
+      - dev
+    # Trigger only if relevant files have changed
+    paths:
+      - 'src/**'
+      - 'exercises/**'
+      - 'main.py'
+      - 'requirements.txt'
+      - '.github/workflows/tp4-segmentation-training.yml'
+  
+  # Allow manual runs from the GitHub UI
+  workflow_dispatch:
+    inputs:
+      exercise:
+        description: 'Which exercise to run (1 or 2)'
+        required: true
+        type: choice
+        options:
+          - all
+          - '1'
+          - '2'
+        default: 'all'
+
+env:
+  PYTHON_VERSION: "3.10"
+  # Define MLflow environment variables using secrets
+  MLFLOW_TRACKING_URI: ${{ secrets.MLFLOW_TRACKING_URI }}
+  MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
+  MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
+  MLFLOW_S3_ENDPOINT_URL: ${{ secrets.MLFLOW_S3_ENDPOINT_URL }}
+  AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+  MLFLOW_S3_IGNORE_TLS: "true"
+
+jobs:
+  train_and_log:
+    name: Run DL Exercises and Log to MLflow
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+    
+    - name: Set up Python ${{ env.PYTHON_VERSION }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+    
+    - name: Cache Pip Dependencies
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/pip
+        key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+        restore-keys: |
+          ${{ runner.os }}-pip-
+
+    - name: Install Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        
+    - name: Run U-Net Exercise (Exercise 1)
+      if: github.event.inputs.exercise == '1' || github.event.inputs.exercise == 'all'
+      run: python3 main.py --exercise 1
+
+    - name: Run Conv3D Exercise (Exercise 2)
+      if: github.event.inputs.exercise == '2' || github.event.inputs.exercise == 'all'
+      run: python3 main.py --exercise 2
